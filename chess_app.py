@@ -427,7 +427,7 @@ def main():
     if stockfish_path:
         try:
             engine = chess.engine.SimpleEngine.popen_uci(stockfish_path)
-            engine.configure({"Skill Level": 20})  # Moderate difficulty
+            engine.configure({"Skill Level": 2})  # Moderate difficulty
             print("Stockfish loaded successfully!")
             print("Move evaluation enabled!")
         except Exception as e:

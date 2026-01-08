@@ -5,11 +5,13 @@ A desktop chess application to help you learn chess by playing against Stockfish
 ## Setup
 
 1. **Install Python dependencies:**
+
    ```bash
    pip3 install -r requirements.txt
    ```
 
 2. **Install Stockfish:**
+
    ```bash
    brew install stockfish
    ```
@@ -20,6 +22,7 @@ A desktop chess application to help you learn chess by playing against Stockfish
 ## How to Play
 
 Run the application:
+
 ```bash
 python3 chess_app.py
 ```
@@ -57,7 +60,7 @@ The feedback appears below the board showing the move classification and centipa
 
 ## Difficulty
 
-The app is currently set to Skill Level 10 (out of 20) for moderate difficulty. You can adjust this in the code at line 310:
+The app is currently set to Skill Level 10 (out of 20) for moderate difficulty. You can adjust this in the code at line 430:
 
 ```python
 engine.configure({"Skill Level": 10})  # Change this number (0-20)
@@ -73,12 +76,14 @@ engine.configure({"Skill Level": 10})  # Change this number (0-20)
 Practice playing under time pressure! Configure time before enabling the clock.
 
 **Time Controls** (press when clock is OFF):
+
 - **'1' key**: Set 1 minute per side
 - **'3' key**: Set 3 minutes per side
 - **'5' key**: Set 5 minutes per side (default)
 - **'0' key**: Set 10 minutes per side
 
 **Clock Control:**
+
 - **'L' key**: Toggle clock ON/OFF (resets time when enabled)
 
 When the clock runs out, you lose on time!
