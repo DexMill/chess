@@ -19,7 +19,7 @@ HEIGHT = 612  # Extra space for move feedback
 BOARD_HEIGHT = 512
 DIMENSION = 8
 SQ_SIZE = BOARD_HEIGHT // DIMENSION
-MAX_FPS = 15
+MAX_FPS = 60  # Increased for smoother clock updates
 
 # Colors
 LIGHT_SQUARE = (238, 238, 210)
@@ -136,7 +136,7 @@ def draw_pieces(screen, board):
                 draw_piece_sprite(screen, piece.piece_type, piece.color, x, y, SQ_SIZE)
 
 
-def draw_game_state(screen, board, selected_square=None, valid_moves=None, last_move_eval=None, analysis_enabled=False, move_input="", input_error=""):
+def draw_game_state(screen, board, selected_square=None, valid_moves=None, last_move_eval=None, analysis_enabled=False, move_input="", input_error="", white_time=0, black_time=0, clock_enabled=False):
     """Draw the current game state"""
     draw_board(screen)
 
@@ -163,6 +163,9 @@ def draw_game_state(screen, board, selected_square=None, valid_moves=None, last_
 
     # Draw move input box
     draw_move_input(screen, move_input, input_error)
+
+    # Draw chess clocks
+    draw_clock(screen, white_time, black_time, board.turn == chess.WHITE, clock_enabled)
 
     # Draw analysis toggle indicator
     draw_analysis_indicator(screen, analysis_enabled)
@@ -257,6 +260,51 @@ def draw_analysis_indicator(screen, analysis_enabled):
     pygame.draw.rect(screen, color, bg_rect, 2)
 
     screen.blit(text, text_rect)
+
+
+def draw_clock(screen, white_time, black_time, is_white_turn, clock_enabled):
+    """Draw chess clocks for both players"""
+    if not clock_enabled:
+        return
+
+    font = pygame.font.Font(None, 36)
+    small_font = pygame.font.Font(None, 20)
+
+    # Format time as MM:SS
+    def format_time(seconds):
+        if seconds < 0:
+            return "0:00"
+        mins = int(seconds // 60)
+        secs = int(seconds % 60)
+        return f"{mins}:{secs:02d}"
+
+    # Draw white clock (player) - bottom right
+    white_text = format_time(white_time)
+    white_active = is_white_turn
+    white_color = (50, 150, 50) if white_active and white_time > 10 else (200, 50, 50) if white_time <= 10 else (100, 100, 100)
+
+    white_bg = pygame.Rect(WIDTH - 120, BOARD_HEIGHT - 80, 110, 70)
+    pygame.draw.rect(screen, (255, 255, 255), white_bg)
+    pygame.draw.rect(screen, white_color, white_bg, 3 if white_active else 2)
+
+    white_label = small_font.render("YOU", True, (80, 80, 80))
+    white_time_text = font.render(white_text, True, white_color)
+    screen.blit(white_label, (white_bg.x + 10, white_bg.y + 5))
+    screen.blit(white_time_text, (white_bg.x + 10, white_bg.y + 30))
+
+    # Draw black clock (computer) - top right
+    black_text = format_time(black_time)
+    black_active = not is_white_turn
+    black_color = (50, 150, 50) if black_active and black_time > 10 else (200, 50, 50) if black_time <= 10 else (100, 100, 100)
+
+    black_bg = pygame.Rect(WIDTH - 120, 10, 110, 70)
+    pygame.draw.rect(screen, (255, 255, 255), black_bg)
+    pygame.draw.rect(screen, black_color, black_bg, 3 if black_active else 2)
+
+    black_label = small_font.render("CPU", True, (80, 80, 80))
+    black_time_text = font.render(black_text, True, black_color)
+    screen.blit(black_label, (black_bg.x + 10, black_bg.y + 5))
+    screen.blit(black_time_text, (black_bg.x + 10, black_bg.y + 30))
 
 
 def get_square_under_mouse():
@@ -386,9 +434,18 @@ def main():
     input_error = ""  # Error message for invalid moves
     error_timer = 0  # Timer to clear error messages
 
+    # Chess clock variables
+    clock_enabled = False
+    time_control = 20  # Default: 5 minutes in seconds
+    increment = 1 # Increment per move in seconds
+    white_time = time_control
+    black_time = time_control
+    last_clock_update = pygame.time.get_ticks()
+    game_over_by_time = False
+
     def stockfish_move_thread():
         """Calculate and make Stockfish's move in a separate thread"""
-        nonlocal stockfish_thinking
+        nonlocal stockfish_thinking, black_time
         try:
             with board_lock:
                 board_copy = board.copy()
@@ -400,12 +457,35 @@ def main():
             with board_lock:
                 if not board.is_game_over() and board.turn != player_color:
                     board.push(result.move)
+                    # Add increment if clock is enabled
+                    if clock_enabled:
+                        black_time += increment
         except Exception as e:
             print(f"Error in Stockfish move: {e}")
         finally:
             stockfish_thinking = False
 
     while running:
+        # Update chess clock
+        if clock_enabled and not board.is_game_over() and not game_over_by_time:
+            current_time = pygame.time.get_ticks()
+            elapsed = (current_time - last_clock_update) / 1000.0  # Convert to seconds
+            last_clock_update = current_time
+
+            # Decrease time for current player
+            if board.turn == chess.WHITE and not stockfish_thinking:
+                white_time -= elapsed
+                if white_time <= 0:
+                    white_time = 0
+                    game_over_by_time = True
+                    print("Time's up! You lost on time.")
+            elif board.turn == chess.BLACK and stockfish_thinking:
+                black_time -= elapsed
+                if black_time <= 0:
+                    black_time = 0
+                    game_over_by_time = True
+                    print("CPU ran out of time! You win!")
+
         # Clear error message after 3 seconds
         if input_error and pygame.time.get_ticks() - error_timer > 3000:
             input_error = ""
@@ -421,6 +501,34 @@ def main():
                     print(f"Move analysis: {'ENABLED' if analysis_enabled else 'DISABLED'}")
                     if not analysis_enabled:
                         last_move_eval = None  # Clear feedback when turning off
+
+                elif event.key == pygame.K_c and not move_input:  # Toggle clock
+                    clock_enabled = not clock_enabled
+                    if clock_enabled:
+                        # Reset clock
+                        white_time = time_control
+                        black_time = time_control
+                        last_clock_update = pygame.time.get_ticks()
+                        game_over_by_time = False
+                        print(f"Clock ENABLED: {time_control//60} minutes")
+                    else:
+                        print("Clock DISABLED")
+
+                elif event.key == pygame.K_1 and not move_input and not clock_enabled:
+                    time_control = 60  # 1 minute
+                    print(f"Time control set to: 1 minute")
+
+                elif event.key == pygame.K_3 and not move_input and not clock_enabled:
+                    time_control = 180  # 3 minutes
+                    print(f"Time control set to: 3 minutes")
+
+                elif event.key == pygame.K_5 and not move_input and not clock_enabled:
+                    time_control = 300  # 5 minutes
+                    print(f"Time control set to: 5 minutes")
+
+                elif event.key == pygame.K_0 and not move_input and not clock_enabled:
+                    time_control = 600  # 10 minutes
+                    print(f"Time control set to: 10 minutes")
 
                 elif event.key == pygame.K_RETURN and move_input:
                     # Try to make a move from algebraic notation
@@ -441,6 +549,10 @@ def main():
 
                                 move = board.parse_san(move_normalized)
                                 board.push(move)
+
+                                # Add increment if clock is enabled
+                                if clock_enabled:
+                                    white_time += increment
 
                                 # Evaluate the move only if analysis is enabled
                                 if engine and analysis_enabled:
@@ -504,6 +616,10 @@ def main():
                             if move in board.legal_moves:
                                 board.push(move)
 
+                                # Add increment if clock is enabled
+                                if clock_enabled:
+                                    white_time += increment
+
                                 # Evaluate the move only if analysis is enabled
                                 if engine and analysis_enabled:
                                     last_move_eval = evaluate_move(engine, board, move)
@@ -529,14 +645,19 @@ def main():
 
         # Draw everything (continues even while Stockfish is thinking)
         with board_lock:
-            draw_game_state(screen, board, selected_square, valid_moves, last_move_eval, analysis_enabled, move_input, input_error)
+            draw_game_state(screen, board, selected_square, valid_moves, last_move_eval, analysis_enabled, move_input, input_error, white_time, black_time, clock_enabled)
 
         # Display game over message
         with board_lock:
-            if board.is_game_over():
+            if board.is_game_over() or game_over_by_time:
                 font = pygame.font.Font(None, 48)
-                result_text = "Checkmate!" if board.is_checkmate() else \
-                             "Stalemate!" if board.is_stalemate() else "Game Over!"
+
+                if game_over_by_time:
+                    result_text = "Time's Up!" if white_time <= 0 else "CPU Out of Time!"
+                else:
+                    result_text = "Checkmate!" if board.is_checkmate() else \
+                                 "Stalemate!" if board.is_stalemate() else "Game Over!"
+
                 text = font.render(result_text, True, (255, 0, 0))
                 text_rect = text.get_rect(center=(WIDTH // 2, BOARD_HEIGHT // 2))
 

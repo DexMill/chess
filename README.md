@@ -65,6 +65,21 @@ engine.configure({"Skill Level": 10})  # Change this number (0-20)
 - 11-15: Advanced
 - 16-20: Expert/Master level
 
+## Chess Clock (Time Controls)
+
+Practice playing under time pressure! Configure time before enabling the clock.
+
+**Time Controls** (press when clock is OFF):
+- **'1' key**: Set 1 minute per side
+- **'3' key**: Set 3 minutes per side
+- **'5' key**: Set 5 minutes per side (default)
+- **'0' key**: Set 10 minutes per side
+
+**Clock Control:**
+- **'C' key**: Toggle clock ON/OFF (resets time when enabled)
+
+When the clock runs out, you lose on time!
+
 ## Controls
 
 - **Click**: Select and move pieces
@@ -72,6 +87,8 @@ engine.configure({"Skill Level": 10})  # Change this number (0-20)
 - **Backspace**: Delete characters from move input
 - **Escape**: Clear move input and selection
 - **'A' key**: Toggle move analysis ON/OFF (only when not typing)
+- **'C' key**: Toggle chess clock ON/OFF
+- **'1/3/5/0' keys**: Set time control (when clock is off)
 - **Close window**: Exit the game
 
 ## Features
@@ -79,6 +96,8 @@ engine.configure({"Skill Level": 10})  # Change this number (0-20)
 - **Custom piece sprites** - Hand-drawn chess pieces using pygame graphics
 - **Dual input modes** - Click-to-move OR type moves using standard algebraic notation
 - **Case-insensitive notation** - Type moves like e4, nf3, qxd5, o-o with instant validation
+- **Chess clock** - Configurable time controls (1, 3, 5, or 10 minutes) for timed games
+- **Live clock display** - Real-time countdown for both players with visual indicators
 - **Toggle-able move analysis** - Press 'A' to turn analysis on/off for performance
 - **Real-time move analysis** - Stockfish evaluates every move when enabled (~0.6s per move)
 - **Visual feedback** - Color-coded move quality (brilliant, great, good, inaccuracy, mistake, blunder)
@@ -86,7 +105,7 @@ engine.configure({"Skill Level": 10})  # Change this number (0-20)
 - **Non-blocking AI** - Game stays responsive while Stockfish thinks
 - **Legal move validation** - Only valid moves are allowed
 - **Move highlighting** - Selected pieces and valid moves are highlighted
-- **Game over detection** - Checkmate and stalemate detection
+- **Game over detection** - Checkmate, stalemate, and timeout detection
 - **Adjustable difficulty** - 21 skill levels from beginner to master
 
 ## Learning Tips
@@ -95,4 +114,6 @@ engine.configure({"Skill Level": 10})  # Change this number (0-20)
 2. **Pay attention to feedback** - Try to minimize inaccuracies and mistakes
 3. **Aim for "Best" or "Great"** moves consistently
 4. **Learn from blunders** - When you make a mistake, think about why it was bad
-5. **Increase difficulty gradually** - Move up skill levels as you improve
+5. **Practice with time pressure** - Start with 10 minutes, work down to 3 or 1 minute blitz
+6. **Use both input methods** - Click for visualization, notation for speed
+7. **Increase difficulty gradually** - Move up skill levels as you improve
