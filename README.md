@@ -23,10 +23,16 @@ python3 chess_app.py
 
 - You play as **White** (bottom of the board)
 - Stockfish plays as **Black**
-- Click a piece to select it (it will highlight in yellow)
-- Valid moves will be highlighted in green
-- Click a highlighted square to move
-- After each move, you'll see instant feedback on move quality
+
+**Two ways to make moves:**
+
+1. **Click to move**: Click a piece to select it (highlights yellow), then click destination
+2. **Type moves**: Use algebraic notation in the input box at the bottom (**case insensitive**)
+   - Examples: `e4`, `nf3` or `Nf3`, `qxd5` or `Qxd5`, `o-o` or `O-O` (castle kingside), `0-0-0` (queenside)
+   - Press Enter to make the move
+   - Press Escape to clear input
+
+- After each move (with analysis ON), you'll see instant feedback on move quality
 
 ## Move Evaluation System
 
@@ -62,17 +68,22 @@ engine.configure({"Skill Level": 10})  # Change this number (0-20)
 ## Controls
 
 - **Click**: Select and move pieces
-- **'A' key**: Toggle move analysis ON/OFF
+- **Type + Enter**: Enter moves using algebraic notation (e.g., e4, Nf3, O-O)
+- **Backspace**: Delete characters from move input
+- **Escape**: Clear move input and selection
+- **'A' key**: Toggle move analysis ON/OFF (only when not typing)
 - **Close window**: Exit the game
 
 ## Features
 
 - **Custom piece sprites** - Hand-drawn chess pieces using pygame graphics
+- **Dual input modes** - Click-to-move OR type moves using standard algebraic notation
+- **Case-insensitive notation** - Type moves like e4, nf3, qxd5, o-o with instant validation
 - **Toggle-able move analysis** - Press 'A' to turn analysis on/off for performance
 - **Real-time move analysis** - Stockfish evaluates every move when enabled (~0.6s per move)
 - **Visual feedback** - Color-coded move quality (brilliant, great, good, inaccuracy, mistake, blunder)
 - **Centipawn loss tracking** - See exactly how much worse your move was compared to the best move
-- **Click-to-move interface** - Easy piece selection and movement
+- **Non-blocking AI** - Game stays responsive while Stockfish thinks
 - **Legal move validation** - Only valid moves are allowed
 - **Move highlighting** - Selected pieces and valid moves are highlighted
 - **Game over detection** - Checkmate and stalemate detection

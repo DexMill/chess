@@ -136,7 +136,7 @@ def draw_pieces(screen, board):
                 draw_piece_sprite(screen, piece.piece_type, piece.color, x, y, SQ_SIZE)
 
 
-def draw_game_state(screen, board, selected_square=None, valid_moves=None, last_move_eval=None, analysis_enabled=False):
+def draw_game_state(screen, board, selected_square=None, valid_moves=None, last_move_eval=None, analysis_enabled=False, move_input="", input_error=""):
     """Draw the current game state"""
     draw_board(screen)
 
@@ -161,18 +161,17 @@ def draw_game_state(screen, board, selected_square=None, valid_moves=None, last_
     if last_move_eval:
         draw_move_feedback(screen, last_move_eval)
 
+    # Draw move input box
+    draw_move_input(screen, move_input, input_error)
+
     # Draw analysis toggle indicator
     draw_analysis_indicator(screen, analysis_enabled)
 
 
 def draw_move_feedback(screen, move_eval: MoveEvaluation):
-    """Draw feedback about the last move"""
-    feedback_y = BOARD_HEIGHT + 10
-    font = pygame.font.Font(None, 36)
-    small_font = pygame.font.Font(None, 24)
-
-    # Clear feedback area
-    pygame.draw.rect(screen, (240, 240, 240), (0, BOARD_HEIGHT, WIDTH, HEIGHT - BOARD_HEIGHT))
+    """Draw feedback about the last move (displayed on the board itself)"""
+    font = pygame.font.Font(None, 28)
+    small_font = pygame.font.Font(None, 18)
 
     # Choose color based on classification
     color_map = {
@@ -187,22 +186,60 @@ def draw_move_feedback(screen, move_eval: MoveEvaluation):
 
     color = color_map.get(move_eval.classification, (150, 150, 150))
 
-    # Draw classification text
+    # Draw classification text at bottom-left of board
     classification_text = move_eval.classification.upper()
     if move_eval.classification == "brilliant":
         classification_text = "!! BRILLIANT !!"
     elif move_eval.classification == "great":
         classification_text = "! GREAT !"
 
+    # Draw background box
     text = font.render(classification_text, True, color)
-    text_rect = text.get_rect(center=(WIDTH // 2, feedback_y + 30))
-    screen.blit(text, text_rect)
+    bg_rect = pygame.Rect(5, BOARD_HEIGHT - 55, text.get_width() + 10, 50)
+    s = pygame.Surface((bg_rect.width, bg_rect.height))
+    s.set_alpha(220)
+    s.fill((240, 240, 240))
+    screen.blit(s, (bg_rect.x, bg_rect.y))
+    pygame.draw.rect(screen, color, bg_rect, 2)
+
+    screen.blit(text, (10, BOARD_HEIGHT - 50))
 
     # Draw centipawn loss if applicable
     if move_eval.centipawn_loss > 0:
-        loss_text = small_font.render(f"Loss: {move_eval.centipawn_loss} centipawns", True, (100, 100, 100))
-        loss_rect = loss_text.get_rect(center=(WIDTH // 2, feedback_y + 60))
-        screen.blit(loss_text, loss_rect)
+        loss_text = small_font.render(f"-{move_eval.centipawn_loss}cp", True, (100, 100, 100))
+        screen.blit(loss_text, (10, BOARD_HEIGHT - 25))
+
+
+def draw_move_input(screen, move_input, input_error):
+    """Draw the move input box at the bottom"""
+    # Clear the bottom area first
+    pygame.draw.rect(screen, (240, 240, 240), (0, BOARD_HEIGHT, WIDTH, HEIGHT - BOARD_HEIGHT))
+
+    font = pygame.font.Font(None, 28)
+    small_font = pygame.font.Font(None, 20)
+
+    # Draw prompt
+    prompt_text = small_font.render("Type move (e.g. e4, nf3, o-o) - case insensitive:", True, (80, 80, 80))
+    screen.blit(prompt_text, (10, BOARD_HEIGHT + 10))
+
+    # Draw input box
+    input_box = pygame.Rect(10, BOARD_HEIGHT + 35, WIDTH - 20, 35)
+    pygame.draw.rect(screen, (255, 255, 255), input_box)
+    pygame.draw.rect(screen, (100, 100, 100), input_box, 2)
+
+    # Draw input text
+    input_text = font.render(move_input, True, (0, 0, 0))
+    screen.blit(input_text, (input_box.x + 5, input_box.y + 5))
+
+    # Draw cursor
+    cursor_x = input_box.x + 5 + input_text.get_width()
+    if pygame.time.get_ticks() % 1000 < 500:  # Blinking cursor
+        pygame.draw.line(screen, (0, 0, 0), (cursor_x, input_box.y + 5), (cursor_x, input_box.y + input_box.height - 5), 2)
+
+    # Draw error message if any
+    if input_error:
+        error_text = small_font.render(input_error, True, (200, 50, 50))
+        screen.blit(error_text, (10, BOARD_HEIGHT + 75))
 
 
 def draw_analysis_indicator(screen, analysis_enabled):
@@ -345,6 +382,9 @@ def main():
     analysis_enabled = False  # Start with analysis OFF to avoid lag
     stockfish_thinking = False  # Track if Stockfish is calculating
     board_lock = threading.Lock()  # Lock for thread-safe board access
+    move_input = ""  # Text input for algebraic notation
+    input_error = ""  # Error message for invalid moves
+    error_timer = 0  # Timer to clear error messages
 
     def stockfish_move_thread():
         """Calculate and make Stockfish's move in a separate thread"""
@@ -366,17 +406,77 @@ def main():
             stockfish_thinking = False
 
     while running:
+        # Clear error message after 3 seconds
+        if input_error and pygame.time.get_ticks() - error_timer > 3000:
+            input_error = ""
+
         for event in pygame.event.get():
             if event.type == pygame.QUIT:
                 running = False
 
             elif event.type == pygame.KEYDOWN:
-                if event.key == pygame.K_a:
+                if event.key == pygame.K_a and not move_input:  # Only toggle if not typing
                     # Toggle analysis
                     analysis_enabled = not analysis_enabled
                     print(f"Move analysis: {'ENABLED' if analysis_enabled else 'DISABLED'}")
                     if not analysis_enabled:
                         last_move_eval = None  # Clear feedback when turning off
+
+                elif event.key == pygame.K_RETURN and move_input:
+                    # Try to make a move from algebraic notation
+                    if not stockfish_thinking and board.turn == player_color and not board.is_game_over():
+                        with board_lock:
+                            try:
+                                # Parse SAN (Standard Algebraic Notation) - normalize for case-insensitive input
+                                move_normalized = move_input.strip()
+
+                                # Handle castling notation (convert o or 0 to O)
+                                if 'o-o' in move_normalized.lower() or '0-0' in move_normalized:
+                                    move_normalized = move_normalized.replace('o', 'O').replace('0', 'O')
+                                else:
+                                    # For regular moves, only uppercase piece indicators at the start
+                                    # Piece letters: N, B, R, Q, K (not pawns)
+                                    if len(move_normalized) > 0 and move_normalized[0].lower() in 'nbrqk':
+                                        move_normalized = move_normalized[0].upper() + move_normalized[1:]
+
+                                move = board.parse_san(move_normalized)
+                                board.push(move)
+
+                                # Evaluate the move only if analysis is enabled
+                                if engine and analysis_enabled:
+                                    last_move_eval = evaluate_move(engine, board, move)
+                                elif not analysis_enabled:
+                                    last_move_eval = None
+
+                                # Clear selection and input
+                                selected_square = None
+                                valid_moves = []
+                                print(f"Move made: {move.uci()} (from input: {move_input})")
+                                move_input = ""
+                                input_error = ""
+
+                            except (ValueError, chess.IllegalMoveError, chess.InvalidMoveError) as e:
+                                input_error = f"Invalid move: {move_input}"
+                                error_timer = pygame.time.get_ticks()
+                                print(f"Invalid move: {move_input}")
+
+                elif event.key == pygame.K_BACKSPACE:
+                    # Delete last character
+                    move_input = move_input[:-1]
+                    input_error = ""
+
+                elif event.key == pygame.K_ESCAPE:
+                    # Clear input
+                    move_input = ""
+                    input_error = ""
+                    selected_square = None
+                    valid_moves = []
+
+                elif event.unicode and board.turn == player_color:
+                    # Add character to input (letters, numbers, symbols for moves)
+                    if len(move_input) < 10:  # Limit input length
+                        move_input += event.unicode
+                        input_error = ""
 
             elif event.type == pygame.MOUSEBUTTONDOWN:
                 if not stockfish_thinking and board.turn == player_color and not board.is_game_over():
@@ -429,7 +529,7 @@ def main():
 
         # Draw everything (continues even while Stockfish is thinking)
         with board_lock:
-            draw_game_state(screen, board, selected_square, valid_moves, last_move_eval, analysis_enabled)
+            draw_game_state(screen, board, selected_square, valid_moves, last_move_eval, analysis_enabled, move_input, input_error)
 
         # Display game over message
         with board_lock:
