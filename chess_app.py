@@ -50,72 +50,37 @@ class MoveEvaluation:
     best_move: Optional[chess.Move]
 
 
-def draw_piece_sprite(screen, piece_type, color, x, y, size):
-    """Draw a chess piece using pygame shapes"""
-    center_x = x + size // 2
-    center_y = y + size // 2
+def load_images():
+    """Load chess piece images from Assets folder"""
+    pieces = {
+        'p': 'pawn',
+        'n': 'knight',
+        'b': 'bishop',
+        'r': 'rook',
+        'q': 'queen',
+        'k': 'king'
+    }
 
-    fill_color = PIECE_WHITE if color == chess.WHITE else PIECE_BLACK
-    outline_color = PIECE_BLACK if color == chess.WHITE else PIECE_WHITE
+    images = {}
 
-    if piece_type == chess.PAWN:
-        # Draw pawn as circle on top of small base
-        pygame.draw.circle(screen, fill_color, (center_x, center_y - size // 8), size // 5)
-        pygame.draw.circle(screen, outline_color, (center_x, center_y - size // 8), size // 5, 2)
-        pygame.draw.rect(screen, fill_color, (center_x - size // 6, center_y, size // 3, size // 6))
-        pygame.draw.rect(screen, outline_color, (center_x - size // 6, center_y, size // 3, size // 6), 2)
+    for piece_letter, piece_name in pieces.items():
+        # Load white piece (light)
+        try:
+            img = pygame.image.load(f'Assets/Chess_{piece_letter}lt60.png')
+            img = pygame.transform.smoothscale(img, (SQ_SIZE, SQ_SIZE))
+            images[f'w{piece_letter}'] = img
+        except Exception as e:
+            print(f"Could not load white {piece_name}: {e}")
 
-    elif piece_type == chess.KNIGHT:
-        # Draw knight as L-shape
-        points = [
-            (center_x - size // 6, center_y + size // 6),
-            (center_x - size // 6, center_y - size // 8),
-            (center_x, center_y - size // 4),
-            (center_x + size // 6, center_y - size // 8),
-            (center_x + size // 6, center_y + size // 6),
-        ]
-        pygame.draw.polygon(screen, fill_color, points)
-        pygame.draw.polygon(screen, outline_color, points, 2)
+        # Load black piece (dark)
+        try:
+            img = pygame.image.load(f'Assets/Chess_{piece_letter}dt60.png')
+            img = pygame.transform.smoothscale(img, (SQ_SIZE, SQ_SIZE))
+            images[f'b{piece_letter}'] = img
+        except Exception as e:
+            print(f"Could not load black {piece_name}: {e}")
 
-    elif piece_type == chess.BISHOP:
-        # Draw bishop as diamond with circle on top
-        pygame.draw.circle(screen, fill_color, (center_x, center_y - size // 5), size // 8)
-        pygame.draw.circle(screen, outline_color, (center_x, center_y - size // 5), size // 8, 2)
-        points = [
-            (center_x, center_y - size // 6),
-            (center_x - size // 6, center_y + size // 8),
-            (center_x, center_y + size // 6),
-            (center_x + size // 6, center_y + size // 8),
-        ]
-        pygame.draw.polygon(screen, fill_color, points)
-        pygame.draw.polygon(screen, outline_color, points, 2)
-
-    elif piece_type == chess.ROOK:
-        # Draw rook as castle tower
-        pygame.draw.rect(screen, fill_color, (center_x - size // 6, center_y - size // 6, size // 3, size // 3))
-        pygame.draw.rect(screen, outline_color, (center_x - size // 6, center_y - size // 6, size // 3, size // 3), 2)
-        # Battlements
-        pygame.draw.rect(screen, fill_color, (center_x - size // 6, center_y - size // 5, size // 10, size // 10))
-        pygame.draw.rect(screen, fill_color, (center_x + size // 15, center_y - size // 5, size // 10, size // 10))
-
-    elif piece_type == chess.QUEEN:
-        # Draw queen as crown
-        pygame.draw.circle(screen, fill_color, (center_x, center_y), size // 5)
-        pygame.draw.circle(screen, outline_color, (center_x, center_y), size // 5, 2)
-        # Crown points
-        for i in range(-1, 2):
-            pygame.draw.circle(screen, fill_color, (center_x + i * size // 6, center_y - size // 6), size // 12)
-            pygame.draw.circle(screen, outline_color, (center_x + i * size // 6, center_y - size // 6), size // 12, 2)
-
-    elif piece_type == chess.KING:
-        # Draw king as circle with cross on top
-        pygame.draw.circle(screen, fill_color, (center_x, center_y + size // 12), size // 5)
-        pygame.draw.circle(screen, outline_color, (center_x, center_y + size // 12), size // 5, 2)
-        # Cross
-        pygame.draw.rect(screen, fill_color, (center_x - size // 16, center_y - size // 4, size // 8, size // 3))
-        pygame.draw.rect(screen, fill_color, (center_x - size // 8, center_y - size // 6, size // 4, size // 8))
-        pygame.draw.rect(screen, outline_color, (center_x - size // 16, center_y - size // 4, size // 8, size // 3), 2)
-        pygame.draw.rect(screen, outline_color, (center_x - size // 8, center_y - size // 6, size // 4, size // 8), 2)
+    return images
 
 
 def draw_board(screen):
@@ -127,18 +92,35 @@ def draw_board(screen):
             pygame.draw.rect(screen, color, pygame.Rect(col * SQ_SIZE, row * SQ_SIZE, SQ_SIZE, SQ_SIZE))
 
 
-def draw_pieces(screen, board):
-    """Draw chess pieces using sprites"""
+def draw_pieces(screen, board, images):
+    """Draw chess pieces using loaded images"""
+    piece_to_letter = {
+        chess.PAWN: 'p',
+        chess.KNIGHT: 'n',
+        chess.BISHOP: 'b',
+        chess.ROOK: 'r',
+        chess.QUEEN: 'q',
+        chess.KING: 'k'
+    }
+
     for row in range(DIMENSION):
         for col in range(DIMENSION):
             piece = board.piece_at(chess.square(col, 7 - row))
             if piece:
                 x = col * SQ_SIZE
                 y = row * SQ_SIZE
-                draw_piece_sprite(screen, piece.piece_type, piece.color, x, y, SQ_SIZE)
+
+                # Get the image key (e.g., 'wp' for white pawn, 'bk' for black king)
+                color_letter = 'w' if piece.color == chess.WHITE else 'b'
+                piece_letter = piece_to_letter[piece.piece_type]
+                image_key = f'{color_letter}{piece_letter}'
+
+                # Draw the image if it exists
+                if image_key in images:
+                    screen.blit(images[image_key], (x, y))
 
 
-def draw_game_state(screen, board, selected_square=None, valid_moves=None, last_move_eval=None, analysis_enabled=False, move_input="", input_error="", white_time=0, black_time=0, clock_enabled=False):
+def draw_game_state(screen, board, images, selected_square=None, valid_moves=None, last_move_eval=None, analysis_enabled=False, move_input="", input_error="", white_time=0, black_time=0, clock_enabled=False):
     """Draw the current game state"""
     draw_board(screen)
 
@@ -170,7 +152,7 @@ def draw_game_state(screen, board, selected_square=None, valid_moves=None, last_
             s.fill(HIGHLIGHT)
             screen.blit(s, (col * SQ_SIZE, row * SQ_SIZE))
 
-    draw_pieces(screen, board)
+    draw_pieces(screen, board, images)
 
     # Draw move evaluation feedback
     if last_move_eval:
@@ -294,7 +276,7 @@ def draw_sidebar(screen, white_time, black_time, is_white_turn, clock_enabled, a
 
     # Draw clock control hint
     clock_y = BOARD_HEIGHT - 120 if not clock_enabled else BOARD_HEIGHT - 130
-    clock_hint = small_font.render("Press 'C'", True, (120, 120, 120))
+    clock_hint = small_font.render("Press 'L'", True, (120, 120, 120))
     clock_hint2 = small_font.render("for clock", True, (120, 120, 120))
     screen.blit(clock_hint, (sidebar_x + 30, clock_y))
     screen.blit(clock_hint2, (sidebar_x + 25, clock_y + 15))
@@ -433,6 +415,10 @@ def main():
     pygame.display.set_caption('Chess vs Stockfish - with Move Analysis')
     clock = pygame.time.Clock()
 
+    # Load chess piece images
+    images = load_images()
+    print("Chess piece images loaded!")
+
     board = chess.Board()
     engine = None
 
@@ -441,7 +427,7 @@ def main():
     if stockfish_path:
         try:
             engine = chess.engine.SimpleEngine.popen_uci(stockfish_path)
-            engine.configure({"Skill Level": 10})  # Moderate difficulty
+            engine.configure({"Skill Level": 20})  # Moderate difficulty
             print("Stockfish loaded successfully!")
             print("Move evaluation enabled!")
         except Exception as e:
@@ -530,7 +516,7 @@ def main():
                     if not analysis_enabled:
                         last_move_eval = None  # Clear feedback when turning off
 
-                elif event.key == pygame.K_c and not move_input:  # Toggle clock
+                elif event.key == pygame.K_l and not move_input:  # Toggle clock
                     clock_enabled = not clock_enabled
                     if clock_enabled:
                         # Reset clock
@@ -673,7 +659,7 @@ def main():
 
         # Draw everything (continues even while Stockfish is thinking)
         with board_lock:
-            draw_game_state(screen, board, selected_square, valid_moves, last_move_eval, analysis_enabled, move_input, input_error, white_time, black_time, clock_enabled)
+            draw_game_state(screen, board, images, selected_square, valid_moves, last_move_eval, analysis_enabled, move_input, input_error, white_time, black_time, clock_enabled)
 
         # Display game over message
         with board_lock:

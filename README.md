@@ -14,6 +14,9 @@ A desktop chess application to help you learn chess by playing against Stockfish
    brew install stockfish
    ```
 
+3. **Chess piece images:**
+   The `Assets` folder contains all chess piece PNG images. These are automatically loaded when you run the app.
+
 ## How to Play
 
 Run the application:
@@ -76,7 +79,7 @@ Practice playing under time pressure! Configure time before enabling the clock.
 - **'0' key**: Set 10 minutes per side
 
 **Clock Control:**
-- **'C' key**: Toggle clock ON/OFF (resets time when enabled)
+- **'L' key**: Toggle clock ON/OFF (resets time when enabled)
 
 When the clock runs out, you lose on time!
 
@@ -87,13 +90,13 @@ When the clock runs out, you lose on time!
 - **Backspace**: Delete characters from move input
 - **Escape**: Clear move input and selection
 - **'A' key**: Toggle move analysis ON/OFF (only when not typing)
-- **'C' key**: Toggle chess clock ON/OFF
+- **'L' key**: Toggle chess clock ON/OFF
 - **'1/3/5/0' keys**: Set time control (when clock is off)
 - **Close window**: Exit the game
 
 ## Features
 
-- **Custom piece sprites** - Hand-drawn chess pieces using pygame graphics
+- **High-quality piece images** - Professional chess piece graphics from PNG assets
 - **Dual input modes** - Click-to-move OR type moves using standard algebraic notation
 - **Case-insensitive notation** - Type moves like e4, nf3, qxd5, o-o with instant validation
 - **Chess clock** - Configurable time controls (1, 3, 5, or 10 minutes) for timed games
