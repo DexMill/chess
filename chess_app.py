@@ -14,7 +14,9 @@ from dataclasses import dataclass
 from typing import Optional, List
 
 # Constants
-WIDTH = 512
+BOARD_SIZE = 512
+SIDEBAR_WIDTH = 140
+WIDTH = BOARD_SIZE + SIDEBAR_WIDTH  # Board + sidebar
 HEIGHT = 612  # Extra space for move feedback
 BOARD_HEIGHT = 512
 DIMENSION = 8
@@ -140,6 +142,19 @@ def draw_game_state(screen, board, selected_square=None, valid_moves=None, last_
     """Draw the current game state"""
     draw_board(screen)
 
+    # Highlight king if in check
+    if board.is_check():
+        king_square = board.king(board.turn)
+        if king_square is not None:
+            row, col = 7 - chess.square_rank(king_square), chess.square_file(king_square)
+            # Draw red overlay on king square
+            s = pygame.Surface((SQ_SIZE, SQ_SIZE))
+            s.set_alpha(120)
+            s.fill((220, 50, 50))  # Red
+            screen.blit(s, (col * SQ_SIZE, row * SQ_SIZE))
+            # Draw red border
+            pygame.draw.rect(screen, (200, 0, 0), pygame.Rect(col * SQ_SIZE, row * SQ_SIZE, SQ_SIZE, SQ_SIZE), 4)
+
     # Highlight selected square
     if selected_square is not None:
         row, col = 7 - chess.square_rank(selected_square), chess.square_file(selected_square)
@@ -161,14 +176,11 @@ def draw_game_state(screen, board, selected_square=None, valid_moves=None, last_
     if last_move_eval:
         draw_move_feedback(screen, last_move_eval)
 
+    # Draw sidebar elements
+    draw_sidebar(screen, white_time, black_time, board.turn == chess.WHITE, clock_enabled, analysis_enabled)
+
     # Draw move input box
     draw_move_input(screen, move_input, input_error)
-
-    # Draw chess clocks
-    draw_clock(screen, white_time, black_time, board.turn == chess.WHITE, clock_enabled)
-
-    # Draw analysis toggle indicator
-    draw_analysis_indicator(screen, analysis_enabled)
 
 
 def draw_move_feedback(screen, move_eval: MoveEvaluation):
@@ -213,6 +225,81 @@ def draw_move_feedback(screen, move_eval: MoveEvaluation):
         screen.blit(loss_text, (10, BOARD_HEIGHT - 25))
 
 
+def draw_sidebar(screen, white_time, black_time, is_white_turn, clock_enabled, analysis_enabled):
+    """Draw sidebar with clocks and analysis indicator"""
+    # Draw sidebar background
+    sidebar_rect = pygame.Rect(BOARD_SIZE, 0, SIDEBAR_WIDTH, BOARD_HEIGHT)
+    pygame.draw.rect(screen, (245, 245, 245), sidebar_rect)
+    pygame.draw.line(screen, (180, 180, 180), (BOARD_SIZE, 0), (BOARD_SIZE, BOARD_HEIGHT), 2)
+
+    font = pygame.font.Font(None, 32)
+    small_font = pygame.font.Font(None, 18)
+
+    # Format time as MM:SS
+    def format_time(seconds):
+        if seconds < 0:
+            return "0:00"
+        mins = int(seconds // 60)
+        secs = int(seconds % 60)
+        return f"{mins}:{secs:02d}"
+
+    sidebar_x = BOARD_SIZE + 10
+
+    # Draw CPU clock (top)
+    if clock_enabled:
+        black_text = format_time(black_time)
+        black_active = not is_white_turn
+        black_color = (50, 150, 50) if black_active and black_time > 10 else (200, 50, 50) if black_time <= 10 else (100, 100, 100)
+
+        black_bg = pygame.Rect(sidebar_x, 20, 120, 70)
+        pygame.draw.rect(screen, (255, 255, 255), black_bg)
+        pygame.draw.rect(screen, black_color, black_bg, 3 if black_active else 2)
+
+        black_label = small_font.render("CPU", True, (80, 80, 80))
+        black_time_text = font.render(black_text, True, black_color)
+        screen.blit(black_label, (black_bg.x + 10, black_bg.y + 8))
+        screen.blit(black_time_text, (black_bg.x + 10, black_bg.y + 30))
+
+    # Draw analysis indicator (middle)
+    analysis_y = 120 if clock_enabled else 20
+    status = "ON" if analysis_enabled else "OFF"
+    color = (50, 150, 50) if analysis_enabled else (150, 50, 50)
+
+    analysis_bg = pygame.Rect(sidebar_x, analysis_y, 120, 60)
+    pygame.draw.rect(screen, (255, 255, 255), analysis_bg)
+    pygame.draw.rect(screen, color, analysis_bg, 2)
+
+    analysis_label = small_font.render("Analysis", True, (80, 80, 80))
+    status_text = font.render(status, True, color)
+    screen.blit(analysis_label, (analysis_bg.x + 10, analysis_bg.y + 8))
+    screen.blit(status_text, (analysis_bg.x + 25, analysis_bg.y + 28))
+
+    hint_text = small_font.render("Press 'A'", True, (120, 120, 120))
+    screen.blit(hint_text, (sidebar_x + 30, analysis_y + 48))
+
+    # Draw YOU clock (bottom)
+    if clock_enabled:
+        white_text = format_time(white_time)
+        white_active = is_white_turn
+        white_color = (50, 150, 50) if white_active and white_time > 10 else (200, 50, 50) if white_time <= 10 else (100, 100, 100)
+
+        white_bg = pygame.Rect(sidebar_x, BOARD_HEIGHT - 90, 120, 70)
+        pygame.draw.rect(screen, (255, 255, 255), white_bg)
+        pygame.draw.rect(screen, white_color, white_bg, 3 if white_active else 2)
+
+        white_label = small_font.render("YOU", True, (80, 80, 80))
+        white_time_text = font.render(white_text, True, white_color)
+        screen.blit(white_label, (white_bg.x + 10, white_bg.y + 8))
+        screen.blit(white_time_text, (white_bg.x + 10, white_bg.y + 30))
+
+    # Draw clock control hint
+    clock_y = BOARD_HEIGHT - 120 if not clock_enabled else BOARD_HEIGHT - 130
+    clock_hint = small_font.render("Press 'C'", True, (120, 120, 120))
+    clock_hint2 = small_font.render("for clock", True, (120, 120, 120))
+    screen.blit(clock_hint, (sidebar_x + 30, clock_y))
+    screen.blit(clock_hint2, (sidebar_x + 25, clock_y + 15))
+
+
 def draw_move_input(screen, move_input, input_error):
     """Draw the move input box at the bottom"""
     # Clear the bottom area first
@@ -226,7 +313,7 @@ def draw_move_input(screen, move_input, input_error):
     screen.blit(prompt_text, (10, BOARD_HEIGHT + 10))
 
     # Draw input box
-    input_box = pygame.Rect(10, BOARD_HEIGHT + 35, WIDTH - 20, 35)
+    input_box = pygame.Rect(10, BOARD_HEIGHT + 35, BOARD_SIZE - 20, 35)  # Only as wide as board
     pygame.draw.rect(screen, (255, 255, 255), input_box)
     pygame.draw.rect(screen, (100, 100, 100), input_box, 2)
 
@@ -245,74 +332,15 @@ def draw_move_input(screen, move_input, input_error):
         screen.blit(error_text, (10, BOARD_HEIGHT + 75))
 
 
-def draw_analysis_indicator(screen, analysis_enabled):
-    """Draw indicator showing if move analysis is enabled"""
-    small_font = pygame.font.Font(None, 20)
-    status = "ON" if analysis_enabled else "OFF"
-    color = (50, 150, 50) if analysis_enabled else (150, 50, 50)
-
-    text = small_font.render(f"Analysis: {status} (Press 'A' to toggle)", True, color)
-    text_rect = text.get_rect(topright=(WIDTH - 10, 10))
-
-    # Draw background
-    bg_rect = pygame.Rect(text_rect.x - 5, text_rect.y - 2, text_rect.width + 10, text_rect.height + 4)
-    pygame.draw.rect(screen, (240, 240, 240), bg_rect)
-    pygame.draw.rect(screen, color, bg_rect, 2)
-
-    screen.blit(text, text_rect)
-
-
-def draw_clock(screen, white_time, black_time, is_white_turn, clock_enabled):
-    """Draw chess clocks for both players"""
-    if not clock_enabled:
-        return
-
-    font = pygame.font.Font(None, 36)
-    small_font = pygame.font.Font(None, 20)
-
-    # Format time as MM:SS
-    def format_time(seconds):
-        if seconds < 0:
-            return "0:00"
-        mins = int(seconds // 60)
-        secs = int(seconds % 60)
-        return f"{mins}:{secs:02d}"
-
-    # Draw white clock (player) - bottom right
-    white_text = format_time(white_time)
-    white_active = is_white_turn
-    white_color = (50, 150, 50) if white_active and white_time > 10 else (200, 50, 50) if white_time <= 10 else (100, 100, 100)
-
-    white_bg = pygame.Rect(WIDTH - 120, BOARD_HEIGHT - 80, 110, 70)
-    pygame.draw.rect(screen, (255, 255, 255), white_bg)
-    pygame.draw.rect(screen, white_color, white_bg, 3 if white_active else 2)
-
-    white_label = small_font.render("YOU", True, (80, 80, 80))
-    white_time_text = font.render(white_text, True, white_color)
-    screen.blit(white_label, (white_bg.x + 10, white_bg.y + 5))
-    screen.blit(white_time_text, (white_bg.x + 10, white_bg.y + 30))
-
-    # Draw black clock (computer) - top right
-    black_text = format_time(black_time)
-    black_active = not is_white_turn
-    black_color = (50, 150, 50) if black_active and black_time > 10 else (200, 50, 50) if black_time <= 10 else (100, 100, 100)
-
-    black_bg = pygame.Rect(WIDTH - 120, 10, 110, 70)
-    pygame.draw.rect(screen, (255, 255, 255), black_bg)
-    pygame.draw.rect(screen, black_color, black_bg, 3 if black_active else 2)
-
-    black_label = small_font.render("CPU", True, (80, 80, 80))
-    black_time_text = font.render(black_text, True, black_color)
-    screen.blit(black_label, (black_bg.x + 10, black_bg.y + 5))
-    screen.blit(black_time_text, (black_bg.x + 10, black_bg.y + 30))
-
-
 def get_square_under_mouse():
     """Get the chess square under the mouse cursor"""
     mouse_pos = pygame.mouse.get_pos()
+    # Only consider clicks within the board area (not sidebar)
+    if mouse_pos[0] >= BOARD_SIZE or mouse_pos[1] >= BOARD_HEIGHT:
+        return None
     col = mouse_pos[0] // SQ_SIZE
     row = mouse_pos[1] // SQ_SIZE
-    if row < 8:  # Make sure we're clicking on the board, not feedback area
+    if row < 8 and col < 8:  # Make sure we're clicking on the board
         return chess.square(col, 7 - row)
     return None
 
@@ -659,10 +687,10 @@ def main():
                                  "Stalemate!" if board.is_stalemate() else "Game Over!"
 
                 text = font.render(result_text, True, (255, 0, 0))
-                text_rect = text.get_rect(center=(WIDTH // 2, BOARD_HEIGHT // 2))
+                text_rect = text.get_rect(center=(BOARD_SIZE // 2, BOARD_HEIGHT // 2))
 
-                # Draw semi-transparent background
-                s = pygame.Surface((WIDTH, BOARD_HEIGHT))
+                # Draw semi-transparent background over board only
+                s = pygame.Surface((BOARD_SIZE, BOARD_HEIGHT))
                 s.set_alpha(200)
                 s.fill((255, 255, 255))
                 screen.blit(s, (0, 0))
